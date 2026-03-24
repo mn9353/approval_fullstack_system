@@ -1,0 +1,55 @@
+<div class="modal-backdrop" (click)="onClose()">
+  <section class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Create Request</h2>
+      <button type="button" class="close-btn" (click)="onClose()" aria-label="Close">x</button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-grid">
+        <label>
+          Title
+          <input type="text" formControlName="title" placeholder="Leave Request" />
+        </label>
+
+        <label>
+          Request Type
+          <select formControlName="request_type">
+            @for (type of requestTypes; track type) {
+              <option [value]="type">{{ type }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="full-width">
+          Description
+          <textarea formControlName="description" rows="3" placeholder="Explain your request"></textarea>
+        </label>
+
+        @if (isLeaveType) {
+          <label>
+            Leave From
+            <input type="date" formControlName="leave_from" />
+          </label>
+
+          <label>
+            Leave To
+            <input type="date" formControlName="leave_to" />
+          </label>
+        }
+      </div>
+
+      <button type="submit" class="primary-btn" [disabled]="isSubmitting">
+        {{ isSubmitting ? 'Creating...' : 'Submit Request' }}
+      </button>
+    </form>
+
+    @if (errorMessage) {
+      <p class="error-text">{{ errorMessage }}</p>
+    }
+
+    @if (successMessage) {
+      <p class="success-text">{{ successMessage }}</p>
+    }
+  </section>
+</div>

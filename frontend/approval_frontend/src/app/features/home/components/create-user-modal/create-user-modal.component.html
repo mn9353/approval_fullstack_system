@@ -1,0 +1,49 @@
+<div class="modal-backdrop" (click)="onClose()">
+  <section class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Create Employee</h2>
+      <button type="button" class="close-btn" (click)="onClose()" aria-label="Close">x</button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-grid">
+        <label>
+          Name
+          <input type="text" formControlName="name" placeholder="John Doe" />
+        </label>
+
+        <label>
+          Email
+          <input type="email" formControlName="email" placeholder="john@company.com" />
+        </label>
+
+        <label>
+          Password
+          <input type="password" formControlName="password" placeholder="123456" />
+        </label>
+
+        <label>
+          Department
+          <select formControlName="department">
+            <option value="">Select department</option>
+            @for (department of departmentOptions; track department) {
+              <option [value]="department">{{ department }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <button type="submit" class="primary-btn" [disabled]="isSubmitting">
+        {{ isSubmitting ? 'Creating...' : 'Create Employee' }}
+      </button>
+    </form>
+
+    @if (errorMessage) {
+      <p class="error-text">{{ errorMessage }}</p>
+    }
+
+    @if (successMessage) {
+      <p class="success-text">{{ successMessage }}</p>
+    }
+  </section>
+</div>

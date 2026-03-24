@@ -1,0 +1,46 @@
+<div class="login-page">
+  <section class="login-card">
+    <h1>Approval System</h1>
+    <p class="subtitle">Sign in using email or employee code.</p>
+
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
+      <label for="username">Username</label>
+      <input
+        id="username"
+        type="text"
+        formControlName="username"
+        placeholder="EMail or Employee Code"
+        autocomplete="username"
+      />
+      @if (loginForm.controls.username.invalid && loginForm.controls.username.touched) {
+        <p class="error">Username is required.</p>
+      }
+
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        formControlName="password"
+        placeholder="Enter password"
+        autocomplete="current-password"
+      />
+      @if (loginForm.controls.password.invalid && loginForm.controls.password.touched) {
+        <p class="error">Password is required.</p>
+      }
+
+      <button type="submit" [disabled]="isSubmitting">
+        {{ isSubmitting ? 'Signing In...' : 'Login' }}
+      </button>
+    </form>
+
+    @if (errorMessage) {
+      <p class="error">{{ errorMessage }}</p>
+    }
+
+    @if (successMessage) {
+      <p class="success">{{ successMessage }}</p>
+    }
+
+    <!-- <p class="hint">Demo password: <strong>123456</strong></p> -->
+  </section>
+</div>

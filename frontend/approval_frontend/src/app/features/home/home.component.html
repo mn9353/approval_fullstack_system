@@ -1,0 +1,376 @@
+<div class="app-shell">
+  <header class="app-header">
+    <div class="brand">Approval System</div>
+
+    <div #menuContainer class="profile-wrapper">
+      <button class="profile-button" type="button" (click)="toggleMenu()" aria-label="Open user menu">
+        <span class="user-icon">U</span>
+        <span class="user-name">{{ headerUserLabel }}</span>
+      </button>
+
+      @if (menuOpen) {
+        <div class="profile-menu">
+          <p class="menu-name">{{ user.name }}</p>
+          <p class="menu-role">{{ headerRoleLabel }}</p>
+          <button type="button" class="logout-btn" (click)="logout()">Logout</button>
+        </div>
+      }
+    </div>
+  </header>
+
+  <main class="main-content">
+    @if (isAdmin) {
+      <section class="admin-toolbar">
+        <div>
+          <h1>Directory</h1>
+          <p>
+            Leadership, managers, and employees | Total employees: {{ totalUsersCount }}
+            (L: {{ leadershipCount }}, M: {{ managerCount }}, E: {{ userCount }})
+          </p>
+        </div>
+
+        <button type="button" class="primary-btn" (click)="openCreateUserModal()">Create Employee</button>
+      </section>
+
+      <section class="panel tabs-panel">
+        <button type="button" class="tab-btn" [class.active]="activeTab === 'leadership'" (click)="setActiveTab('leadership')">Leadership</button>
+        <button type="button" class="tab-btn" [class.active]="activeTab === 'managers'" (click)="setActiveTab('managers')">Managers</button>
+        <button type="button" class="tab-btn" [class.active]="activeTab === 'users'" (click)="setActiveTab('users')">Employees</button>
+      </section>
+
+      <section class="panel grid-panel">
+        @if (isLoadingUsers) {
+          <p>Loading users...</p>
+        }
+        @if (usersError) {
+          <p class="error-text">{{ usersError }}</p>
+        }
+        <ag-grid-angular
+          class="ag-theme-alpine grid-host"
+          style="width: 100%; height: 60vh; min-height: 420px; display: block;"
+          [modules]="modules"
+          [localeText]="localeText"
+          [rowData]="currentRows"
+          [columnDefs]="currentColumnDefs"
+          [defaultColDef]="defaultColDef"
+          [animateRows]="true"
+          [pagination]="true"
+          [paginationPageSize]="20"
+          [paginationPageSizeSelector]="[10, 20, 50, 100]"
+          (gridReady)="onGridReady($event)"
+        ></ag-grid-angular>
+      </section>
+    } @else if (isLeadership || isManager) {
+      <section class="admin-toolbar">
+        <div>
+          <h1>{{ isLeadership ? 'Team Pending Requests' : 'Manager Requests' }}</h1>
+          <p>
+            @if (isLeadership) {
+              Review requests from managers and employees under your hierarchy.
+            } @else {
+              Review pending requests from your direct reportees and track your own requests.
+            }
+          </p>
+        </div>
+
+        @if (isManager) {
+          <button type="button" class="primary-btn" (click)="openCreateRequestModal()">Create Request</button>
+        }
+
+        @if (isLeadership) {
+          <div class="hierarchy-toggle">
+            <span>Higher Hierarchy</span>
+            <button
+              type="button"
+              class="toggle-btn"
+              [class.active]="higherHierarchy"
+              (click)="toggleHigherHierarchy(!higherHierarchy)"
+              [attr.aria-pressed]="higherHierarchy"
+            >
+              {{ higherHierarchy ? 'ON' : 'OFF' }}
+            </button>
+          </div>
+        }
+      </section>
+
+      @if (isManager) {
+        <section class="panel tabs-panel">
+          <button type="button" class="tab-btn" [class.active]="managerTab === 'team'" (click)="setManagerTab('team')">Team Pending Approvals</button>
+          <button type="button" class="tab-btn" [class.active]="managerTab === 'mine'" (click)="setManagerTab('mine')">My Requests</button>
+        </section>
+      }
+
+      @if (isLeadership || managerTab === 'team') {
+        <section class="panel leadership-table-panel">
+          @if (isLoadingTeamRequests) {
+            <p>Loading requests...</p>
+          }
+
+          @if (requestsError) {
+            <p class="error-text">{{ requestsError }}</p>
+          }
+
+          @if (reviewMessage) {
+            <p class="success-text">{{ reviewMessage }}</p>
+          }
+
+          @if (!isLoadingTeamRequests && paginatedTeamRequests.length > 0) {
+            <div class="table-wrap">
+              <table class="leadership-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Description</th>
+                    <th>Request Type</th>
+                    <th>Leave Dates</th>
+                    <th>Requested By</th>
+                    <th>Comment</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (request of paginatedTeamRequests; track request.id) {
+                    <tr>
+                      <td>{{ request.title }}</td>
+                      <td>{{ request.description }}</td>
+                      <td>{{ request.request_type }}</td>
+                      <td>{{ request.leave_range }}</td>
+                      <td>
+                        <div>{{ request.requested_by_name }}</div>
+                        <small>{{ request.requested_by_employee_code }} | {{ request.requested_by_department }}</small>
+                      </td>
+                      <td>
+                        <input
+                          class="comment-input"
+                          type="text"
+                          [value]="requestComments[request.id] || ''"
+                          (input)="updateComment(request.id, $any($event.target).value)"
+                          placeholder="Add comment"
+                        />
+                      </td>
+                      <td>
+                        <div class="action-buttons">
+                          <button
+                            type="button"
+                            class="action-btn approve"
+                            title="Approve"
+                            [disabled]="reviewingRequestId === request.id"
+                            (click)="reviewRequest(request, 1)"
+                          >
+                            <span class="material-symbols-outlined">
+check
+</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="action-btn reject"
+                            title="Disapprove"
+                            [disabled]="reviewingRequestId === request.id"
+                            (click)="reviewRequest(request, 0)"
+                          >
+                            <span class="material-symbols-outlined">
+close
+</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="table-pagination">
+              <div>
+                <label for="teamPageSize">Page Size</label>
+                <select id="teamPageSize" [value]="teamPageSize" (change)="onTeamPageSizeChange($any($event.target).value)">
+                  @for (size of pageSizes; track size) {
+                    <option [value]="size">{{ size }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="pager-buttons">
+                <button type="button" [disabled]="teamPage === 1" (click)="goToTeamPage(teamPage - 1)">Previous</button>
+                <span>Page {{ teamPage }} of {{ totalTeamPages }}</span>
+                <button type="button" [disabled]="teamPage === totalTeamPages" (click)="goToTeamPage(teamPage + 1)">Next</button>
+              </div>
+            </div>
+          } @else if (!isLoadingTeamRequests) {
+            <p>No pending requests found.</p>
+          }
+        </section>
+      }
+
+      @if (isManager && managerTab === 'mine') {
+        <section class="panel leadership-table-panel">
+          @if (isLoadingMyRequests) {
+            <p>Loading my requests...</p>
+          }
+
+          @if (myRequestsError) {
+            <p class="error-text">{{ myRequestsError }}</p>
+          }
+
+          @if (!isLoadingMyRequests && paginatedMyRequests.length > 0) {
+            <div class="table-wrap">
+              <table class="leadership-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Description</th>
+                    <th>Request Type</th>
+                    <th>Leave Dates</th>
+                    <th>Status</th>
+                    <th>Approved By</th>
+                    <th>Manager Comment</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (request of paginatedMyRequests; track request.id) {
+                    <tr>
+                      <td>{{ request.title }}</td>
+                      <td>{{ request.description }}</td>
+                      <td>{{ request.request_type }}</td>
+                      <td>{{ request.leave_range }}</td>
+                      <td><span [class]="getStatusClass(request.status)">{{ request.status }}</span></td>
+                      <td>{{ request.approved_by_name }}</td>
+                      <td>{{ request.manager_comment }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="table-pagination">
+              <div>
+                <label for="myPageSize">Page Size</label>
+                <select id="myPageSize" [value]="myPageSize" (change)="onMyPageSizeChange($any($event.target).value)">
+                  @for (size of pageSizes; track size) {
+                    <option [value]="size">{{ size }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="pager-buttons">
+                <button type="button" [disabled]="myPage === 1" (click)="goToMyPage(myPage - 1)">Previous</button>
+                <span>Page {{ myPage }} of {{ totalMyPages }}</span>
+                <button type="button" [disabled]="myPage === totalMyPages" (click)="goToMyPage(myPage + 1)">Next</button>
+              </div>
+            </div>
+          } @else if (!isLoadingMyRequests) {
+            <p>No requests found.</p>
+          }
+        </section>
+      }
+    } @else if (isEmployee) {
+      <section class="admin-toolbar">
+        <div>
+          <h1>My Requests</h1>
+          <p>Track approval status for all your requests.</p>
+        </div>
+        <button type="button" class="primary-btn" (click)="openCreateRequestModal()">Create Request</button>
+      </section>
+
+      <section class="panel leadership-table-panel">
+        @if (isLoadingMyRequests) {
+          <p>Loading my requests...</p>
+        }
+
+        @if (myRequestsError) {
+          <p class="error-text">{{ myRequestsError }}</p>
+        }
+
+        @if (!isLoadingMyRequests && paginatedMyRequests.length > 0) {
+          <div class="table-wrap">
+            <table class="leadership-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Description</th>
+                  <th>Request Type</th>
+                  <th>Leave Dates</th>
+                  <th>Status</th>
+                  <th>Approved By</th>
+                  <th>Manager Comment</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (request of paginatedMyRequests; track request.id) {
+                  <tr>
+                  <td>{{ request.title }}</td>
+                  <td>{{ request.description }}</td>
+                  <td>{{ request.request_type }}</td>
+                  <td>{{ request.leave_range }}</td>
+                  <td><span [class]="getStatusClass(request.status)">{{ request.status }}</span></td>
+                  <td>{{ request.approved_by_name }}</td>
+                  <td>{{ request.manager_comment }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-pagination">
+            <div>
+              <label for="employeePageSize">Page Size</label>
+              <select id="employeePageSize" [value]="myPageSize" (change)="onMyPageSizeChange($any($event.target).value)">
+                @for (size of pageSizes; track size) {
+                  <option [value]="size">{{ size }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="pager-buttons">
+              <button type="button" [disabled]="myPage === 1" (click)="goToMyPage(myPage - 1)">Previous</button>
+              <span>Page {{ myPage }} of {{ totalMyPages }}</span>
+              <button type="button" [disabled]="myPage === totalMyPages" (click)="goToMyPage(myPage + 1)">Next</button>
+            </div>
+          </div>
+        } @else if (!isLoadingMyRequests) {
+          <p>No requests found.</p>
+        }
+      </section>
+    } @else {
+      <section class="panel">
+        <h1>Welcome</h1>
+        <p>Your role dashboard will be added next.</p>
+      </section>
+    }
+  </main>
+
+  @if (showAddUserModal) {
+    <app-create-user-modal
+      [isSubmitting]="isCreatingUser"
+      [errorMessage]="createError"
+      [successMessage]="createSuccess"
+      [departmentOptions]="departmentOptions"
+      (close)="closeCreateUserModal()"
+      (submitUser)="createUser($event)"
+    ></app-create-user-modal>
+  }
+
+  @if (showCreateRequestModal) {
+    <app-create-request-modal
+      [isSubmitting]="isCreatingRequest"
+      [errorMessage]="requestCreateError"
+      [successMessage]="requestCreateSuccess"
+      (close)="closeCreateRequestModal()"
+      (submitRequest)="createRequest($event)"
+    ></app-create-request-modal>
+  }
+
+  @if (showStatusPopup) {
+    <div class="status-popup-backdrop" (click)="closeStatusPopup()">
+      <section class="status-popup" (click)="$event.stopPropagation()">
+        <h3>Request Update</h3>
+        <ul>
+          @for (message of statusPopupMessages; track message) {
+            <li>{{ message }}</li>
+          }
+        </ul>
+        <button type="button" class="primary-btn" (click)="closeStatusPopup()">Close</button>
+      </section>
+    </div>
+  }
+</div>
