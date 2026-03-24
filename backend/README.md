@@ -68,6 +68,9 @@ Login supports `email`, `employee_code`, or `name` as username.
 
 Base URL: `http://localhost:3000`
 
+Detailed API contract (with request/response samples):
+- [API_DOCUMENTATION.md](./API_DOCUMENTATION.md)
+
 ### Health
 
 - `GET /`
